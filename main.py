@@ -77,11 +77,14 @@ def walk_chunks(blob):
     Returns the ordered [(type, length)] list for the final report.
     """
     seen = []
+    seen_idat = False  # a PNG with no IDAT chunk carries no image data
     pos = 8
     while pos < len(blob):
         if len(blob) - pos < 12:
             die("entry.png ends with a truncated chunk header")
         size, kind = struct.unpack(">I4s", blob[pos:pos + 8])
+        if kind == b"IDAT":
+            seen_idat = True
         if pos + 12 + size > len(blob):
             die(f"entry.png chunk {kind!r} runs past the end of the file")
         (stored,) = struct.unpack(">I", blob[pos + 8 + size:pos + 12 + size])
@@ -99,6 +102,8 @@ def walk_chunks(blob):
                 die(f"entry.png IEND chunk carries {size} bytes, must carry 0")
             if stored != IEND_CRC:
                 die(f"entry.png IEND chunk has the wrong CRC: {stored:#010x}")
+            if not seen_idat:
+                die("entry.png has no IDAT chunk (no image data)")
             if pos + 12 != len(blob):
                 die("entry.png has bytes after its IEND chunk")
             return seen
